@@ -55,13 +55,13 @@ while True:
 
             elif ps_pressed and event.value == 1:
 
-                # PS + Triangulo
+                # PS + Triangle
                 if event.code == e.BTN_NORTH:
                     subprocess.run([
                         str(Path(__file__).resolve().with_name("dualsense-toggle"))
                     ])
 
-                # PS + Quadrado
+                # PS + Square
                 elif event.code == e.BTN_WEST:
                     subprocess.run([
                         "cinnamon-dbus-command",
