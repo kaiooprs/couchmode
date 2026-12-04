@@ -86,6 +86,19 @@ When a configured button combination is detected, it executes the corresponding 
 
 The current implementation uses XInput for touchpad management and Cinnamon's D-Bus interface for virtual keyboard control.
 
+## Development
+
+CouchMode now uses a modular architecture that separates
+controller input, shortcut handling, instance management
+and desktop-specific integrations.
+
+To run the modular implementation directly from the repository:
+
+    python src/main.py
+
+The legacy scripts are temporarily retained for compatibility
+with the original installation method.
+
 ## Roadmap
 
 - [x] DualSense input detection
@@ -106,11 +119,12 @@ The current implementation uses XInput for touchpad management and Cinnamon's D-
 
 ## Known limitations
 
-- Currently designed for Cinnamon and X11.
+- Currently tested only on Cinnamon with X11.
 - Controller shortcuts may also be received by running games.
-- Multiple running instances may trigger actions more than once.
-- Reconnection and automatic startup after reboot still require validation.
 - Installation is currently manual.
+- Other desktop environments and controllers are not yet supported.
+- The modular implementation has not yet been integrated
+  into the autostart configuration.
 
 ## Contributing
 
