@@ -1,9 +1,24 @@
 #!/usr/bin/env python3
 
+import os
+import fcntl
 import time
 import subprocess
 from pathlib import Path
 from evdev import InputDevice, list_devices, ecodes as e
+
+# Prevent multiple running instances
+lock_path = Path(os.environ["XDG_RUNTIME_DIR"]) / "couchmode.lock"
+lock_file = open(lock_path, "w")
+
+try:
+    fcntl.flock(
+        lock_file,
+        fcntl.LOCK_EX | fcntl.LOCK_NB
+    )
+except BlockingIOError:
+    print("CouchMode is already running.")
+    raise SystemExit(1)
 
 def find_controller():
     for path in list_devices(writable=False):
@@ -43,7 +58,7 @@ while True:
                 # PS + Triangulo
                 if event.code == e.BTN_NORTH:
                     subprocess.run([
-                        str(Path.home() / ".local/bin/dualsense-toggle")
+                        str(Path(__file__).resolve().with_name("dualsense-toggle"))
                     ])
 
                 # PS + Quadrado
