@@ -99,6 +99,46 @@ To run the modular implementation directly from the repository:
 The legacy scripts are temporarily retained for compatibility
 with the original installation method.
 
+## Customizing shortcuts
+
+CouchMode supports configurable controller shortcuts through a JSON configuration file.
+
+To create a personal configuration:
+
+```bash
+mkdir -p ~/.config/couchmode
+cp -n config/bindings.json ~/.config/couchmode/
+```
+
+Example configuration:
+
+```json
+{
+    "modifier": "L1",
+    "bindings": {
+        "TRIANGLE": "toggle_touchpad",
+        "SQUARE": "toggle_keyboard"
+    }
+}
+```
+
+The user configuration takes precedence over the default configuration.
+
+Supported modifiers and buttons:
+
+`PS`, `TRIANGLE`, `SQUARE`, `CROSS`, `CIRCLE`, `L1`, `R1`, `L3`, `R3`, `OPTIONS`, `CREATE`.
+
+Available actions:
+
+- `toggle_touchpad`
+- `toggle_keyboard`
+
+Invalid configurations are rejected with an error message.
+
+Restart CouchMode after modifying the configuration.
+
+Controller shortcuts are not intercepted exclusively and may also be received by running games.
+
 ## Roadmap
 
 - [x] DualSense input detection

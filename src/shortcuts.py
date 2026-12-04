@@ -4,22 +4,24 @@ from evdev import ecodes as e
 
 class ShortcutManager:
 
-    def __init__(self, bindings):
+    def __init__(self, modifier, bindings):
+        self.modifier = modifier
         self.bindings = bindings
-        self.ps_pressed = False
+        self.modifier_pressed = False
 
     def reset(self):
-        self.ps_pressed = False
+        self.modifier_pressed = False
 
     def handle_event(self, event):
+
         if event.type != e.EV_KEY:
             return
 
-        if event.code == e.BTN_MODE:
-            self.ps_pressed = event.value != 0
+        if event.code == self.modifier:
+            self.modifier_pressed = event.value != 0
             return
 
-        if not self.ps_pressed or event.value != 1:
+        if not self.modifier_pressed or event.value != 1:
             return
 
         action = self.bindings.get(event.code)
