@@ -57,26 +57,25 @@ sudo pacman -S python-evdev xorg-xinput libnotify
 
 Clone the repository and enter its directory.
 
-Copy the current scripts:
+Install the required dependencies. On Arch Linux and Arch-based distributions:
 
 ```bash
-mkdir -p ~/.local/bin
-
-cp src/dualsense-shortcuts.py ~/.local/bin/
-cp src/dualsense-toggle ~/.local/bin/
-
-chmod +x ~/.local/bin/dualsense-toggle
+sudo pacman -S python-evdev xorg-xinput libnotify
 ```
 
-Run CouchMode:
+Start CouchMode:
 
 ```bash
-python ~/.local/bin/dualsense-shortcuts.py
+python src/main.py
 ```
 
-Connect your DualSense controller and test the shortcuts.
+### Automatic startup
 
-Automatic startup can be configured through Cinnamon's Startup Applications settings.
+Add CouchMode to your desktop environment's startup applications.
+
+Use the absolute path to `src/main.py` as the startup command.
+
+CouchMode does not require root privileges to run. Access to the controller's input device is required.
 
 ## How it works
 
@@ -95,9 +94,6 @@ and desktop-specific integrations.
 To run the modular implementation directly from the repository:
 
     python src/main.py
-
-The legacy scripts are temporarily retained for compatibility
-with the original installation method.
 
 ## Customizing shortcuts
 
