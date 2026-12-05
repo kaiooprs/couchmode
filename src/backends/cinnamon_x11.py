@@ -54,3 +54,37 @@ def toggle_keyboard():
         ["cinnamon-dbus-command", "ToggleKeyboard"],
         check=True
     )
+
+def show_volume_osd(volume, muted):
+
+    if muted or volume == 0:
+        icon = "audio-volume-muted-symbolic"
+    elif volume < 33:
+        icon = "audio-volume-low-symbolic"
+    elif volume < 67:
+        icon = "audio-volume-medium-symbolic"
+    else:
+        icon = "audio-volume-high-symbolic"
+
+    label = "Muted" if muted else f"{volume}%"
+    level = 0 if muted else min(volume, 100)
+
+    params = (
+        "{"
+        f"'icon': <'{icon}'>, "
+        f"'level': <{level}>, "
+        f"'label': <'{label}'>"
+        "}"
+    )
+
+    subprocess.run(
+        [
+            "gdbus", "call",
+            "--session",
+            "--dest", "org.Cinnamon",
+            "--object-path", "/org/Cinnamon",
+            "--method", "org.Cinnamon.ShowOSD",
+            params
+        ],
+        check=True
+    )

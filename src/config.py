@@ -29,7 +29,11 @@ BUTTONS = {
     "L3": e.BTN_THUMBL,
     "R3": e.BTN_THUMBR,
     "OPTIONS": e.BTN_START,
-    "CREATE": e.BTN_SELECT
+    "CREATE": e.BTN_SELECT,
+    "DPAD_UP": e.BTN_DPAD_UP,
+    "DPAD_DOWN": e.BTN_DPAD_DOWN,
+    "DPAD_LEFT": e.BTN_DPAD_LEFT,
+    "DPAD_RIGHT": e.BTN_DPAD_RIGHT
 }
 
 

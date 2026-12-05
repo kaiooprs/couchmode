@@ -2,6 +2,9 @@
     "modifier": "PS",
     "bindings": {
         "TRIANGLE": "toggle_touchpad",
-        "SQUARE": "toggle_keyboard"
+        "SQUARE": "toggle_keyboard",
+        "DPAD_UP": "volume_up",
+        "DPAD_DOWN": "volume_down",
+        "DPAD_LEFT": "toggle_mute"
     }
 }

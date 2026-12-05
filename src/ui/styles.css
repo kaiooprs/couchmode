@@ -1,0 +1,135 @@
+/* Window */
+
+window.couch-window {
+    background-color: transparent;
+    background-image: none;
+    color: #f1f5f9;
+    font-family: Sans;
+    font-size: 16px;
+}
+
+/* Main panel */
+
+.couch-panel {
+    background-color: rgba(19, 23, 32, 0.97);
+
+    background-image: linear-gradient(
+        135deg,
+        rgba(37, 52, 76, 0.65),
+        rgba(19, 23, 32, 0.1) 60%
+    );
+
+    border: 1px solid rgba(129, 174, 235, 0.30);
+    border-radius: 24px;
+    padding: 26px;
+
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.65),
+        0 0 22px rgba(96, 165, 250, 0.20);
+}
+
+/* Header */
+
+.couch-window .header {
+    font-size: 32px;
+    font-weight: bold;
+    color: #f8fafc;
+}
+
+.couch-window .subtitle {
+    font-size: 11px;
+    font-weight: bold;
+    color: #8b9bb4;
+    letter-spacing: 3px;
+}
+
+/* Buttons */
+
+.couch-window button {
+    background-image: none;
+    background-color: rgba(35, 43, 57, 0.90);
+
+    color: #e2e8f0;
+
+    border: 2px solid rgba(148, 163, 184, 0.12);
+    border-radius: 14px;
+
+    padding: 18px;
+
+    font-size: 17px;
+    font-weight: 500;
+
+    text-shadow: none;
+    box-shadow: none;
+
+    transition:
+        background-color 150ms ease-out,
+        border-color 150ms ease-out,
+        box-shadow 150ms ease-out,
+        color 150ms ease-out;
+}
+
+/* Mouse hover */
+
+.couch-window button:hover {
+    background-color: #303b4e;
+    border-color: rgba(148, 163, 184, 0.35);
+}
+
+/* Controller selection */
+
+.couch-window button.selected,
+.couch-window button.selected:hover {
+    background-color: #203b60;
+    border-color: #82b5ff;
+
+    color: #ffffff;
+
+    box-shadow:
+        0 0 12px rgba(96, 165, 250, 0.30),
+        inset 0 0 12px rgba(96, 165, 250, 0.08);
+}
+
+/* Activation */
+
+.couch-window button:active,
+.couch-window button.selected:active {
+    background-color: #355a8a;
+}
+
+/* Volume bar */
+
+.couch-window progressbar trough {
+    background-color: #101722;
+    border: none;
+    border-radius: 8px;
+    min-height: 8px;
+}
+
+.couch-window progressbar progress {
+    background-image: none;
+    background-color: #82b5ff;
+    border: none;
+    border-radius: 8px;
+    min-height: 8px;
+    box-shadow: 0 0 8px rgba(96, 165, 250, 0.35);
+}
+
+/* Footer */
+
+.couch-window .footer {
+    font-size: 12px;
+    color: #8b9bb4;
+    padding-top: 8px;
+}
+
+/* Fallback without a compositor */
+
+window.couch-window.opaque {
+    background-color: #131720;
+}
+
+.opaque .couch-panel {
+    border-radius: 0;
+    box-shadow: none;
+}

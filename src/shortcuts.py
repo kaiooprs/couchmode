@@ -1,5 +1,17 @@
 import subprocess
-from evdev import ecodes as e
+
+
+def execute_action(action):
+
+    try:
+        action()
+
+    except (
+        OSError,
+        RuntimeError,
+        subprocess.CalledProcessError
+    ) as error:
+        print(f"Action failed: {error}", flush=True)
 
 
 class ShortcutManager:
@@ -7,32 +19,21 @@ class ShortcutManager:
     def __init__(self, modifier, bindings):
         self.modifier = modifier
         self.bindings = bindings
-        self.modifier_pressed = False
+        self.reset()
 
     def reset(self):
         self.modifier_pressed = False
 
-    def handle_event(self, event):
+    def handle_button(self, code, value):
 
-        if event.type != e.EV_KEY:
+        if code == self.modifier:
+            self.modifier_pressed = value != 0
             return
 
-        if event.code == self.modifier:
-            self.modifier_pressed = event.value != 0
+        if not self.modifier_pressed or value != 1:
             return
 
-        if not self.modifier_pressed or event.value != 1:
-            return
-
-        action = self.bindings.get(event.code)
+        action = self.bindings.get(code)
 
         if action is not None:
-            try:
-                action()
-
-            except (
-                OSError,
-                RuntimeError,
-                subprocess.CalledProcessError
-            ) as error:
-                print(f"Action failed: {error}", flush=True)
+            execute_action(action)

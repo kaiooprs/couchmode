@@ -29,7 +29,8 @@ def find_controller():
     return None
 
 
-def listen(on_event, on_connect):
+def listen(on_event, on_connect, on_disconnect):
+
     while True:
         controller = find_controller()
 
@@ -39,16 +40,31 @@ def listen(on_event, on_connect):
 
         print("DualSense connected.", flush=True)
 
-        on_connect()
-
         try:
+            on_connect(controller)
+
             for event in controller.read_loop():
+
+                if (
+                    event.type == ecodes.EV_SYN
+                    and event.code == ecodes.SYN_DROPPED
+                ):
+                    print(
+                        "Input synchronization lost.",
+                        flush=True
+                    )
+                    break
+
                 on_event(event)
 
-        except OSError:
-            print("DualSense disconnected.", flush=True)
+        except OSError as error:
+            print(
+                f"Controller connection ended: {error}",
+                flush=True
+            )
 
         finally:
             controller.close()
+            on_disconnect()
 
         time.sleep(2)

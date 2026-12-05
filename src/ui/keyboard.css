@@ -1,0 +1,66 @@
+window.couch-keyboard {
+    background-color: transparent;
+    background-image: none;
+    color: #f1f5f9;
+    font-family: Sans;
+    font-size: 14px;
+}
+.couch-keyboard .keyboard-panel {
+    background-color: rgba(19, 23, 32, 0.98);
+    background-image: linear-gradient(135deg, #26354c, rgba(19, 23, 32, 0.1) 65%);
+    border: 1px solid rgba(129, 174, 235, 0.35);
+    border-radius: 24px;
+    padding: 20px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65), 0 0 20px rgba(96, 165, 250, 0.20);
+}
+.couch-keyboard .keyboard-title { font-size: 26px; font-weight: bold; color: #f8fafc; }
+.couch-keyboard .keyboard-subtitle { font-size: 10px; letter-spacing: 3px; color: #9bacc6; }
+.couch-keyboard .keyboard-hint { font-size: 11px; color: #a5b4ca; }
+.couch-keyboard .keyboard-chip, .couch-keyboard .keyboard-tab {
+    padding: 5px 10px;
+    border-radius: 9px;
+    border: 1px solid #354158;
+    background-color: #202938;
+    color: #9bacc6;
+    font-size: 12px;
+}
+.couch-keyboard .keyboard-tab.active-layout {
+    background-color: #203b60;
+    border-color: #6198dc;
+    color: #e0efff;
+}
+.couch-keyboard button.keyboard-key {
+    background-image: none;
+    background-color: #242c39;
+    color: #f1f5f9;
+    border: 2px solid #354158;
+    border-radius: 11px;
+    padding: 5px 7px;
+    min-height: 28px;
+    min-width: 12px;
+    font-size: 19px;
+    font-weight: 500;
+    box-shadow: none;
+    text-shadow: none;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+.couch-keyboard button.action-key { font-size: 13px; background-color: #1b2432; }
+.couch-keyboard button.keyboard-key:hover { background-color: #303b4e; }
+.couch-keyboard .keyboard-chip.shift-active, .couch-keyboard button.shift-active {
+    color: #bfdbfe;
+    border-color: #659ce2;
+    background-color: #263d59;
+}
+.couch-keyboard button.keyboard-key.selected, .couch-keyboard button.keyboard-key.selected:hover {
+    color: white;
+    background-color: #203b60;
+    border-color: #82b5ff;
+    box-shadow: 0 0 9px rgba(96, 165, 250, 0.35), inset 0 0 8px rgba(96, 165, 250, 0.08);
+}
+.couch-keyboard button.keyboard-key:active, .couch-keyboard button.keyboard-key.selected:active {
+    background-color: #355a8a;
+}
+.couch-keyboard .keyboard-status { color: #9bacc6; font-size: 11px; }
+.couch-keyboard .keyboard-status.keyboard-error { color: #fca5a5; }
+window.couch-keyboard.opaque { background-color: #131720; }
+.couch-keyboard.opaque .keyboard-panel { border-radius: 0; box-shadow: none; }
