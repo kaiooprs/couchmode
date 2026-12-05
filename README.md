@@ -2,30 +2,149 @@
 
 **Turn your Linux desktop into a controller-driven console experience.**
 
-CouchMode is a lightweight Linux project designed to make desktop navigation and gaming more comfortable using a game controller.
+CouchMode is a lightweight, open-source Linux desktop companion designed to make gaming and everyday desktop interactions more comfortable with a game controller — without reaching for a physical keyboard or mouse.
 
-Originally developed to solve a simple problem: using a laptop connected to a TV without having to reach for a keyboard or mouse.
+Originally built for using a laptop connected to a TV from the couch, CouchMode brings console-style controls to the Linux desktop without requiring Steam.
 
 ## Features
 
-- DualSense controller detection through Linux evdev.
-- Controller-based desktop shortcuts.
-- Toggle the DualSense touchpad between gaming and desktop navigation.
-- Open and close the native Cinnamon virtual keyboard.
-- Automatic controller detection and reconnection handling.
-- Desktop autostart support.
+- Automatic DualSense detection and reconnection using Linux evdev.
+- Configurable controller shortcuts and touchpad toggle.
+- System volume and mute controls with Cinnamon's native volume OSD.
+- Quick Controls: an animated, controller-driven desktop overlay.
+- Built-in virtual keyboard with letters, numbers, symbols, accents and uppercase characters.
+- D-pad and analog stick navigation, deadzone handling and automatic key repetition.
+- Focus-aware typing into the active application.
+- **Soft Resonance:** five original interface sounds with optional audio feedback.
+- Single-instance protection and manual desktop autostart support.
 - No Steam dependency.
 
-## Controller shortcuts
+## Getting started
+
+### Dependencies
+
+On Arch Linux and Arch-based distributions, such as EndeavourOS:
+
+```bash
+sudo pacman -S python python-evdev python-gobject gtk3 xorg-xinput xdotool libnotify glib2 pipewire wireplumber
+```
+
+For optional interface sound effects:
+
+```bash
+sudo pacman -S python-pygame
+```
+
+CouchMode currently targets Cinnamon on X11 with a working PipeWire/WirePlumber audio session. The user must have permission to read the controller's Linux input device. Do not run CouchMode as root.
+
+### Installation
+
+Clone this repository, enter the repository directory and install the dependencies listed above.
+
+Start CouchMode:
+
+```bash
+python src/main.py
+```
+
+Connect your DualSense via Bluetooth. CouchMode automatically detects the controller and waits for it to reconnect if disconnected.
+
+To run without interface sounds:
+
+```bash
+COUCHMODE_SOUND=0 python src/main.py
+```
+
+### Automatic startup
+
+In Cinnamon, open **Startup Applications** and add a new entry named `CouchMode`.
+
+Use the following command, replacing the example path with the absolute path to your repository:
+
+```text
+/usr/bin/python /home/YOUR_USERNAME/Projects/couchmode/src/main.py
+```
+
+Keep the repository in that location. CouchMode will then start when you log in to your desktop session. No automatic installer is available yet.
+
+## Controls
+
+### Global shortcuts (normal mode)
 
 | Shortcut | Action |
 |---|---|
-| PS + Triangle | Toggle controller touchpad |
-| PS + Square | Toggle virtual keyboard |
+| PS (short press) | Open Quick Controls |
+| PS + Triangle | Enable or disable the DualSense touchpad |
+| PS + Square | Open the CouchMode virtual keyboard |
+| PS + D-pad Up | Increase system volume |
+| PS + D-pad Down | Decrease system volume |
+| PS + D-pad Left | Toggle mute |
+
+Release the controller buttons after opening an overlay. Long-pressing PS retains the controller's native behavior.
+
+### Quick Controls
+
+Press PS to open the overlay. It provides access to system volume, mute, touchpad toggle and the virtual keyboard.
+
+| Button | Action |
+|---|---|
+| D-pad | Navigate |
+| D-pad Left / Right (volume selected) | Adjust volume |
+| Cross (X) | Confirm selected action |
+| Circle / PS (short press) | Close overlay |
+
+### Virtual keyboard
+
+Focus a text field in the target application, then press **PS + Square**, or select **Virtual keyboard** in Quick Controls.
+
+| Button | Action |
+|---|---|
+| D-pad / Left analog stick | Navigate keys |
+| Cross (X) | Type selected character |
+| Square | Backspace |
+| Triangle | Space |
+| L1 / R1 | Previous / next layout |
+| L2 | Toggle uppercase (Shift) |
+| R2 | Enter |
+| Circle / PS (short press) | Close keyboard |
+
+Hold Cross, Square or Triangle to repeat a character, delete or insert spaces. The keyboard also supports mouse and touchpad interaction. Switch between Letters, Symbols and Accents layouts using L1 and R1.
+
+The keyboard preserves the focus of the original application and blocks typing if the target window is no longer active. Close the keyboard before using global shortcuts again.
+
+## Customizing shortcuts
+
+Create a personal configuration from the default bindings:
+
+```bash
+mkdir -p ~/.config/couchmode
+cp -n config/bindings.json ~/.config/couchmode/
+```
+
+If `XDG_CONFIG_HOME` is set, use its `couchmode` subdirectory instead.
+
+Example configuration:
+
+```json
+{
+    "modifier": "PS",
+    "bindings": {
+        "TRIANGLE": "toggle_touchpad",
+        "SQUARE": "toggle_keyboard",
+        "DPAD_UP": "volume_up",
+        "DPAD_DOWN": "volume_down",
+        "DPAD_LEFT": "toggle_mute"
+    }
+}
+```
+
+The personal configuration takes precedence over the repository defaults. Restart CouchMode after editing it. Invalid configurations are rejected.
+
+Supported button names: `PS`, `TRIANGLE`, `SQUARE`, `CROSS`, `CIRCLE`, `L1`, `R1`, `L3`, `R3`, `OPTIONS`, `CREATE`, `DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`.
+
+These bindings configure normal-mode shortcuts. The PS tap gesture and overlay navigation are separate from the JSON bindings.
 
 ## Compatibility
-
-CouchMode is currently an early proof of concept.
 
 | Component | Tested environment |
 |---|---|
@@ -36,140 +155,53 @@ CouchMode is currently an early proof of concept.
 | Connection | Bluetooth |
 | Hardware | Lenovo ThinkPad T480 |
 
-Other Linux distributions, desktop environments, controllers, USB connections and Wayland sessions have not yet been validated.
+Other distributions, desktop environments, controllers, USB connections and Wayland sessions have not yet been validated.
 
-## Dependencies
+### Known limitations
 
-- Python 3
-- python-evdev
-- xinput
-- Bash
-- notify-send
-- Cinnamon D-Bus command interface
-
-On Arch Linux and Arch-based distributions:
-
-```bash
-sudo pacman -S python-evdev xorg-xinput libnotify
-```
-
-## Installation
-
-Clone the repository and enter its directory.
-
-Install the required dependencies. On Arch Linux and Arch-based distributions:
-
-```bash
-sudo pacman -S python-evdev xorg-xinput libnotify
-```
-
-Start CouchMode:
-
-```bash
-python src/main.py
-```
-
-### Automatic startup
-
-Add CouchMode to your desktop environment's startup applications.
-
-Use the absolute path to `src/main.py` as the startup command.
-
-CouchMode does not require root privileges to run. Access to the controller's input device is required.
-
-## How it works
-
-CouchMode listens for controller input events using Python and evdev.
-
-When a configured button combination is detected, it executes the corresponding desktop action.
-
-The current implementation uses XInput for touchpad management and Cinnamon's D-Bus interface for virtual keyboard control.
+- Currently designed for Cinnamon on X11.
+- Some games may still receive controller input while CouchMode overlays are open. Exclusive evdev capture does not guarantee isolation from all game input backends.
+- Keyboard input relies on X11 and xdotool; compatibility may vary by application and active keyboard layout.
+- Transparency, glow and fade animations depend on compositor support.
+- Installation and autostart setup are currently manual.
 
 ## Development
 
-CouchMode now uses a modular architecture that separates
-controller input, shortcut handling, instance management
-and desktop-specific integrations.
+CouchMode uses a modular Python architecture built on evdev, GTK 3, XInput, xdotool and PipeWire/WirePlumber, with optional Pygame audio. The Quick Controls and virtual keyboard share the same controller input manager, GTK event loop and sound engine.
 
-To run the modular implementation directly from the repository:
-
-    python src/main.py
-
-## Customizing shortcuts
-
-CouchMode supports configurable controller shortcuts through a JSON configuration file.
-
-To create a personal configuration:
+Run the automated logic tests from the repository root:
 
 ```bash
-mkdir -p ~/.config/couchmode
-cp -n config/bindings.json ~/.config/couchmode/
+python tools/check_key_repeat.py
+python tools/check_integration.py
 ```
 
-Example configuration:
+These tests do not replace manual testing with a real controller and desktop session.
 
-```json
-{
-    "modifier": "L1",
-    "bindings": {
-        "TRIANGLE": "toggle_touchpad",
-        "SQUARE": "toggle_keyboard"
-    }
-}
-```
-
-The user configuration takes precedence over the default configuration.
-
-Supported modifiers and buttons:
-
-`PS`, `TRIANGLE`, `SQUARE`, `CROSS`, `CIRCLE`, `L1`, `R1`, `L3`, `R3`, `OPTIONS`, `CREATE`.
-
-Available actions:
-
-- `toggle_touchpad`
-- `toggle_keyboard`
-
-Invalid configurations are rejected with an error message.
-
-Restart CouchMode after modifying the configuration.
-
-Controller shortcuts are not intercepted exclusively and may also be received by running games.
+The original Soft Resonance audio assets are included in the repository, along with their Python generation tools.
 
 ## Roadmap
 
-- [x] DualSense input detection
-- [x] Touchpad toggle
-- [x] Virtual keyboard shortcut
-- [x] Autostart configuration
-- [ ] Controller reconnection validation
-- [ ] Single-instance protection
-- [ ] Configurable button combinations
-- [ ] Volume control
-- [ ] Window management
-- [ ] Controller battery indicator
-- [ ] Console-style overlay
-- [ ] Application launcher
-- [ ] Support for other controllers
-- [ ] Support for other desktop environments
-- [ ] Investigate Wayland compatibility
-
-## Known limitations
-
-- Currently tested only on Cinnamon with X11.
-- Controller shortcuts may also be received by running games.
-- Installation is currently manual.
-- Other desktop environments and controllers are not yet supported.
-- The modular implementation has not yet been integrated
-  into the autostart configuration.
+- [x] Controller detection and automatic reconnection
+- [x] Configurable shortcuts and single-instance protection
+- [x] Touchpad and system audio controls
+- [x] Animated Quick Controls overlay
+- [x] Soft Resonance sound design
+- [x] Integrated controller-driven virtual keyboard
+- [ ] Desktop Mode — analog cursor, scrolling and mouse actions
+- [ ] Graphical settings
+- [ ] Automated installer and uninstaller
+- [ ] First stable release
+- [ ] Quick Launcher for favorite applications and games
+- [ ] Additional controllers and desktop environments
+- [ ] Wayland support investigation
 
 ## Contributing
 
-Contributions, suggestions, bug reports and compatibility testing are welcome.
-
-One of the project's long-term goals is to support different Linux desktop environments, display servers and game controllers.
+Contributions, suggestions, bug reports and compatibility testing are welcome. When reporting an issue, please include your Linux distribution, desktop environment, display server and controller model.
 
 ## Project status
 
-Early development — v0.1.0 prototype.
+Active development — early-stage, working prototype. Quick Controls and the integrated virtual keyboard are implemented and manually tested on the environment listed above. A stable release has not yet been published here.
 
-Built for people who want to enjoy their Linux desktop without leaving the couch.
+**Built for people who want to enjoy their Linux desktop without leaving the couch.**
