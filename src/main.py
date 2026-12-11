@@ -2,7 +2,7 @@ from evdev import ecodes as e
 
 from instance import single_instance
 from shortcuts import ShortcutManager, execute_action
-from backends import cinnamon_x11, pipewire
+from backends import cinnamon_x11, pipewire, window_manager
 from backends.x11_input import get_active_window, activate_window
 from config import load_config
 from input_modes import InputMode, InputModeManager
@@ -13,7 +13,7 @@ from gtk_runner import GtkRunner
 
 import gi
 gi.require_version("GdkX11", "3.0")
-from gi.repository import GdkX11
+from gi.repository import GdkX11, GLib
 
 
 def audio_action(action):
@@ -30,6 +30,8 @@ def main():
             sounds = SoundManager()
             quick_target = None
             keyboard_target = None
+            pending_window_action = None
+            window_session = window_manager.PersistentWindowSession()
 
             def close_menu():
                 input_manager.set_mode(InputMode.NORMAL)
@@ -58,6 +60,85 @@ def main():
                 except Exception as error:
                     report_keyboard_error(error)
 
+            def report_window_error(error):
+                print(f"Window action failed: {error}", flush=True)
+                try:
+                    cinnamon_x11.notify("Window action cancelled or unavailable.")
+                except Exception as notify_error:
+                    print(notify_error, flush=True)
+
+            def refresh_window_menu():
+                nonlocal quick_target
+                window_session.refresh()
+                # Keep typing independent from the taskbar-window filter:
+                # an active dialog can still be a valid typing target.
+                quick_target = None
+                if not window_session.desktop:
+                    try:
+                        active = get_active_window()
+                        if active > 0 and active != menu_window_id():
+                            quick_target = active
+                    except Exception:
+                        pass
+                ui.update_target(window_session.title(), window_session.desktop)
+
+            def cancel_window_action():
+                nonlocal pending_window_action
+                if pending_window_action is not None:
+                    GLib.source_remove(pending_window_action)
+                    pending_window_action = None
+                window_session.cancel()
+                ui.busy = False
+
+            def queue_window_action(action):
+                nonlocal pending_window_action
+                if (input_manager.mode != InputMode.QUICK_CONTROLS or
+                        input_manager.pending_mode is not None or
+                        pending_window_action is not None):
+                    return False
+                try:
+                    window_session.begin(action, window_session.target)
+                except Exception as error:
+                    report_window_error(error)
+                    try:
+                        refresh_window_menu()
+                    except Exception as refresh_error:
+                        report_window_error(refresh_error)
+                    ui.finish_window_action(action)
+                    return False
+
+                deadline = GLib.get_monotonic_time() + 1800000
+                sounds.play("select")
+
+                def settle():
+                    nonlocal pending_window_action
+                    if (input_manager.mode != InputMode.QUICK_CONTROLS or
+                            input_manager.pending_mode is not None):
+                        pending_window_action = None
+                        window_session.cancel()
+                        ui.busy = False
+                        return False
+                    try:
+                        done = window_session.poll()
+                        if not done and GLib.get_monotonic_time() < deadline:
+                            return True
+                        if not done and action != "close_window":
+                            report_window_error(RuntimeError("Window manager did not confirm the requested action."))
+                    except Exception as error:
+                        report_window_error(error)
+                    pending_window_action = None
+                    window_session.cancel()
+                    try:
+                        refresh_window_menu()
+                    except Exception as error:
+                        report_window_error(error)
+                    finally:
+                        ui.finish_window_action(action)
+                    return False
+
+                pending_window_action = GLib.timeout_add(100, settle)
+                return True
+
             def report_keyboard_error(error):
                 print(f"Unable to open keyboard: {error}", flush=True)
                 try:
@@ -66,6 +147,43 @@ def main():
                     print(notify_error, flush=True)
                 close_menu()
 
+            def close_window():
+                if (
+                    ui.window.get_visible()
+                    or keyboard.window.get_visible()
+                ):
+                    return
+
+                window_manager.close_active_window()
+
+            def toggle_fullscreen():
+                if (
+                    ui.window.get_visible()
+                    or keyboard.window.get_visible()
+                ):
+                    return
+
+                window_manager.toggle_fullscreen()
+
+            def toggle_desktop():
+                if (
+                    ui.window.get_visible()
+                    or keyboard.window.get_visible()
+                ):
+                    return
+
+                window_manager.toggle_desktop()
+
+            def switch_window(direction):
+            
+                if (
+                    ui.window.get_visible()
+                    or keyboard.window.get_visible()
+                ):
+                    return
+            
+                window_manager.switch_window(direction)            
+
             actions = {
                 "toggle_touchpad": cinnamon_x11.toggle_touchpad,
                 # Preserve the existing JSON action name and user bindings.
@@ -73,6 +191,11 @@ def main():
                 "volume_up": audio_action(pipewire.volume_up),
                 "volume_down": audio_action(pipewire.volume_down),
                 "toggle_mute": audio_action(pipewire.toggle_mute),
+                "close_window": close_window,
+                "toggle_fullscreen": toggle_fullscreen,
+                "toggle_desktop": toggle_desktop,
+                "next_window": lambda: switch_window(1),
+                "previous_window": lambda: switch_window(-1)
             }
             modifier, bindings = load_config(actions)
             shortcuts = ShortcutManager(modifier, bindings)
@@ -97,17 +220,13 @@ def main():
 
             def mode_changed(mode):
                 nonlocal quick_target, keyboard_target
+                cancel_window_action()
                 if mode == InputMode.QUICK_CONTROLS:
                     keyboard.hide(immediate=True, sound=False)
                     try:
-                        active = get_active_window()
-                        if not (ui.window.get_visible() and active == menu_window_id()):
-                            quick_target = active if active > 0 else None
-                    except Exception as error:
-                        quick_target = None
-                        print(f"Unable to capture typing target: {error}", flush=True)
-                    try:
-                        ui.show()
+                        refresh_window_menu()
+                        ui.show(target_title=window_session.title())
+                        ui.update_target(window_session.title(), window_session.desktop)
                     except Exception as error:
                         print(f"Unable to show menu: {error}", flush=True)
                         close_menu()
@@ -152,6 +271,7 @@ def main():
 
             def disconnected():
                 nonlocal quick_target, keyboard_target
+                cancel_window_action()
                 quick_target = None
                 keyboard_target = None
                 ui.hide(immediate=True, sound=False)
@@ -164,6 +284,8 @@ def main():
                 "toggle_mute": lambda: menu_audio_action(pipewire.toggle_mute),
                 "toggle_touchpad": lambda: execute_action(cinnamon_x11.toggle_touchpad),
                 "keyboard": open_keyboard,
+                "window_action": queue_window_action,
+                "refresh_windows": refresh_window_menu,
                 "close": close_menu,
             }
             ui = QuickControls(actions=ui_actions, get_volume=pipewire.get_volume,
@@ -175,6 +297,7 @@ def main():
                 e.BTN_DPAD_LEFT: lambda: ui.move(dx=-1),
                 e.BTN_DPAD_RIGHT: lambda: ui.move(dx=1),
                 e.BTN_SOUTH: ui.activate,
+                e.BTN_EAST: ui.back,
             }
             input_manager = InputModeManager(shortcuts=shortcuts,
                                              quick_bindings=quick_bindings,

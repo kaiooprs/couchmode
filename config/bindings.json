@@ -5,6 +5,11 @@
         "SQUARE": "toggle_keyboard",
         "DPAD_UP": "volume_up",
         "DPAD_DOWN": "volume_down",
-        "DPAD_LEFT": "toggle_mute"
+        "DPAD_LEFT": "toggle_mute",
+        "OPTIONS": "close_window",
+        "R3": "toggle_fullscreen",
+        "CREATE": "toggle_desktop",
+        "R1": "next_window",
+        "L1": "previous_window"
     }
 }

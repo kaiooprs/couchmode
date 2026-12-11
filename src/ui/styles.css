@@ -133,3 +133,26 @@ window.couch-window.opaque {
     border-radius: 0;
     box-shadow: none;
 }
+
+/* Window management pages */
+.couch-window .window-target {
+    color: #aabbd1;
+    font-size: 14px;
+    padding: 6px;
+}
+.couch-window .confirm-title {
+    color: #f1f5f9;
+    font-size: 22px;
+    font-weight: bold;
+}
+.couch-window button.destructive {
+    background-color: #432c36;
+    color: #fca5a5;
+    border-color: #78505a;
+}
+.couch-window button.destructive.selected,
+.couch-window button.destructive.selected:hover {
+    background-color: #56303a;
+    border-color: #fca5a5;
+    box-shadow: 0 0 12px rgba(252, 165, 165, 0.25);
+}

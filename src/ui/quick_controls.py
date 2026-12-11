@@ -5,7 +5,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 
-from gi.repository import Gtk, Gdk, GLib
+from gi.repository import Gtk, Gdk, GLib, Pango
 
 
 class QuickControls:
@@ -17,6 +17,11 @@ class QuickControls:
         self.selected = 0
         self.column = 0
         self.buttons = []
+        self.pages = {}
+        self.page = "main"
+        self.busy = False
+        self.target_title = "No active window"
+        self.desktop_visible = False
 
         self._fade_id = None
         self.closing = False
@@ -42,7 +47,11 @@ class QuickControls:
 
     def build_window(self):
 
-        self.window = Gtk.Window(title="CouchMode")
+        # A short-lived X11 popup stays independent of Show Desktop and
+        # does not become the application's active typing target.
+        self.window = Gtk.Window(type=Gtk.WindowType.POPUP, title="CouchMode")
+        self.window.set_accept_focus(False)
+        self.window.set_focus_on_map(False)
 
         screen = self.window.get_screen()
         visual = screen.get_rgba_visual()
@@ -61,8 +70,8 @@ class QuickControls:
             context.add_class("opaque")
 
         self.window.set_default_size(
-            684 if self.composited else 620,
-            484 if self.composited else 420
+            724 if self.composited else 660,
+            554 if self.composited else 490
         )
         self.window.set_decorated(False)
         self.window.set_resizable(False)
@@ -98,81 +107,134 @@ class QuickControls:
         title.set_xalign(0)
         title.get_style_context().add_class("header")
 
-        subtitle = Gtk.Label(label="QUICK CONTROLS")
-        subtitle.set_xalign(0)
-        subtitle.get_style_context().add_class("subtitle")
+        self.subtitle = Gtk.Label(label="QUICK CONTROLS")
+        self.subtitle.set_xalign(0)
+        self.subtitle.get_style_context().add_class("subtitle")
 
         root.pack_start(title, False, False, 0)
-        root.pack_start(subtitle, False, False, 0)
+        root.pack_start(self.subtitle, False, False, 0)
 
-        grid = Gtk.Grid(
-            column_spacing=12,
-            row_spacing=12,
-            column_homogeneous=True
-        )
+        self.stack = Gtk.Stack()
+        self.stack.set_homogeneous(True)
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(120 if self.animations_enabled() else 0)
+        root.pack_start(self.stack, True, True, 0)
 
-        root.pack_start(grid, True, True, 0)
-
-        # Volume section
-
-        volume_box = Gtk.Box(
-            orientation=Gtk.Orientation.VERTICAL,
-            spacing=10
-        )
-
-        self.volume_button = self.create_button(
-            "System volume",
-            "toggle_mute"
-        )
-
+        # Main page: volume and four tiles, then a full-width close button.
+        main = self.new_page("main")
+        grid = self.new_grid()
+        main.pack_start(grid, True, True, 0)
+        volume_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.volume_button = self.create_button("System volume", "toggle_mute")
         self.volume_bar = Gtk.ProgressBar()
-
-        volume_box.pack_start(
-            self.volume_button, True, True, 0
-        )
-
-        volume_box.pack_start(
-            self.volume_bar, False, False, 0
-        )
-
+        volume_box.pack_start(self.volume_button, True, True, 0)
+        volume_box.pack_start(self.volume_bar, False, False, 0)
         grid.attach(volume_box, 0, 0, 2, 1)
-
-        # Action tiles
-
-        keyboard = self.create_button(
-            "Virtual keyboard",
-            "keyboard"
-        )
-
-        touchpad = self.create_button(
-            "Toggle touchpad",
-            "toggle_touchpad"
-        )
-
-        self.mute_button = self.create_button(
-            "Mute audio",
-            "toggle_mute"
-        )
-
-        close = self.create_button(
-            "Close menu",
-            "close"
-        )
-
-        grid.attach(keyboard, 0, 1, 1, 1)
-        grid.attach(touchpad, 1, 1, 1, 1)
+        grid.attach(self.create_button("Virtual keyboard", "keyboard"), 0, 1, 1, 1)
+        grid.attach(self.create_button("Toggle touchpad", "toggle_touchpad"), 1, 1, 1, 1)
+        self.mute_button = self.create_button("Mute audio", "toggle_mute")
         grid.attach(self.mute_button, 0, 2, 1, 1)
-        grid.attach(close, 1, 2, 1, 1)
+        grid.attach(self.create_button("Window management", "windows"), 1, 2, 1, 1)
+        grid.attach(self.create_button("Close menu", "close"), 0, 3, 2, 1)
+        self.pages["main"]["rows"] = ((0,), (1, 2), (3, 4), (5,))
 
-        footer = Gtk.Label(
-            label="D-pad: Navigate    X: Select    O / PS: Close"
-        )
+        windows = self.new_page("windows")
+        self.target_label = Gtk.Label(xalign=0)
+        self.target_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.target_label.set_max_width_chars(45)
+        self.target_label.get_style_context().add_class("window-target")
+        windows.pack_start(self.target_label, False, False, 0)
+        grid = self.new_grid()
+        windows.pack_start(grid, True, True, 0)
+        for i, (label, action) in enumerate((
+            ("Previous window", "previous_window"), ("Next window", "next_window"),
+            ("Toggle fullscreen", "toggle_fullscreen"), ("Show desktop", "toggle_desktop"),
+            ("Close window", "confirm"), ("Back", "back"),
+        )):
+            grid.attach(self.create_button(label, action), i % 2, i // 2, 1, 1)
+        self.pages["windows"]["rows"] = ((0, 1), (2, 3), (4, 5))
+        self.desktop_button = self.buttons[3][0]
 
-        footer.get_style_context().add_class("footer")
+        confirm = self.new_page("confirm")
+        self.confirm_label = Gtk.Label()
+        self.confirm_label.set_line_wrap(True)
+        self.confirm_label.set_max_width_chars(42)
+        self.confirm_label.get_style_context().add_class("confirm-title")
+        confirm.pack_start(self.confirm_label, True, True, 0)
+        warning = Gtk.Label(label="Unsaved progress may be lost.")
+        warning.get_style_context().add_class("window-target")
+        confirm.pack_start(warning, False, False, 0)
+        grid = self.new_grid()
+        confirm.pack_start(grid, True, True, 0)
+        grid.attach(self.create_button("Cancel", "back"), 0, 0, 1, 1)
+        close = self.create_button("Close window", "close_window")
+        close.get_style_context().add_class("destructive")
+        grid.attach(close, 1, 0, 1, 1)
+        self.pages["confirm"]["rows"] = ((0, 1),)
 
-        root.pack_end(footer, False, False, 0)
+        self.footer = Gtk.Label()
+        self.footer.get_style_context().add_class("footer")
+        root.pack_end(self.footer, False, False, 0)
+        self.set_page("main", 0)
 
+    def new_grid(self):
+        return Gtk.Grid(column_spacing=12, row_spacing=12,
+                        column_homogeneous=True)
+
+    def new_page(self, name):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.buttons = []
+        self.pages[name] = {"buttons": self.buttons, "rows": (), "widget": page}
+        self.building_page = name
+        self.stack.add_named(page, name)
+        return page
+
+    def set_page(self, name, selected=0):
+        self.page = name
+        self.buttons = self.pages[name]["buttons"]
+        self.selected = selected
+        self.column = 0
+        self.subtitle.set_text({"main": "QUICK CONTROLS", "windows": "WINDOW MANAGEMENT",
+                                "confirm": "CONFIRM ACTION"}[name])
+        self.footer.set_text("D-pad / Stick: Navigate    X: Select    O: " +
+                             ("Close" if name == "main" else "Back") + "    PS: Close")
+        self.target_label.set_text("Target: " + self.target_title)
+        self.confirm_label.set_text("Close this window?\n" + self.target_title)
+        self.stack.set_visible_child_name(name)
         self.update_selection()
+
+    def update_target(self, title, desktop=False):
+        self.target_title = title
+        self.desktop_visible = desktop
+        self.target_label.set_text("Target: " + title)
+        self.desktop_button.set_label("Restore windows" if desktop else "Show desktop")
+        if self.page != "confirm":
+            self.confirm_label.set_text("Close this window?\n" + title)
+
+    def finish_window_action(self, action):
+        self.busy = False
+        if action == "close_window" and self.page == "confirm":
+            self.set_page("windows", 4)
+        self.raise_overlay()
+
+    def raise_overlay(self):
+        if self.window.get_visible():
+            window = self.window.get_window()
+            if window is not None:
+                window.raise_()
+
+    def back(self):
+        if self.closing or self.busy:
+            return
+        if self.page == "confirm":
+            self.sounds.play("navigate")
+            self.set_page("windows", 4)
+        elif self.page == "windows":
+            self.sounds.play("navigate")
+            self.set_page("main", 4)
+        else:
+            self.actions["close"]()
+
 
     def create_button(self, label, action):
 
@@ -183,7 +245,15 @@ class QuickControls:
             "Virtual keyboard": "input-keyboard-symbolic",
             "Toggle touchpad": "input-touchpad-symbolic",
             "Mute audio": "audio-volume-muted-symbolic",
-            "Close menu": "window-close-symbolic"
+            "Close menu": "window-close-symbolic",
+            "Window management": "preferences-system-windows-symbolic",
+            "Previous window": "go-previous-symbolic",
+            "Next window": "go-next-symbolic",
+            "Toggle fullscreen": "view-fullscreen-symbolic",
+            "Show desktop": "user-desktop-symbolic",
+            "Close window": "window-close-symbolic",
+            "Back": "go-previous-symbolic",
+            "Cancel": "go-previous-symbolic"
         }
         
         icon_name = icons.get(label)
@@ -211,100 +281,87 @@ class QuickControls:
 
         index = len(self.buttons)
 
-        button.connect(
-            "clicked",
-            lambda *_: self.click(index, action)
-        )
+        page = self.building_page
+        button.connect("clicked", lambda *_: self.click(page, index))
 
         self.buttons.append((button, action))
 
         return button
 
-    def click(self, index, action):
-
-        if self.closing:
+    def click(self, page, index):
+        if self.closing or self.busy or page != self.page:
             return
-
         self.selected = index
-
-        if index > 0:
-            self.column = (index - 1) % 2
-
         self.update_selection()
         self.activate()
 
     def update_selection(self):
-
         for index, (button, _) in enumerate(self.buttons):
-
             context = button.get_style_context()
-
             if index == self.selected:
                 context.add_class("selected")
             else:
                 context.remove_class("selected")
 
     def move(self, dx=0, dy=0):
-
-        if self.closing:
+        if self.closing or self.busy:
             return
-
         previous = self.selected
         previous_volume = self.volume_state
-
-        if self.selected == 0:
-
-            if dx < 0:
-                self.actions["volume_down"]()
-
-            elif dx > 0:
-                self.actions["volume_up"]()
-
-            elif dy > 0:
-                self.selected = 1 + self.column
-
+        if self.page == "main" and self.selected == 0 and dx:
+            self.actions["volume_down" if dx < 0 else "volume_up"]()
         else:
-
-            row, column = divmod(self.selected - 1, 2)
-
-            if dx:
-                column = max(0, min(1, column + dx))
-
-            self.column = column
-
-            if dy < 0 and row == 0:
-                self.selected = 0
-
-            else:
-                row = max(0, min(1, row + dy))
-                self.selected = 1 + row * 2 + column
-
+            rows = self.pages[self.page]["rows"]
+            row = next(i for i, values in enumerate(rows) if self.selected in values)
+            values = rows[row]
+            if len(values) > 1:
+                self.column = values.index(self.selected)
+            if dx and len(values) > 1:
+                self.column = max(0, min(len(values) - 1, self.column + dx))
+                self.selected = values[self.column]
+            elif dy:
+                target_row = max(0, min(len(rows) - 1, row + dy))
+                values = rows[target_row]
+                self.selected = values[min(self.column, len(values) - 1)]
         self.update_selection()
-
-        selection_changed = self.selected != previous
-
-        volume_changed = (
-            previous == 0
-            and self.selected == 0
-            and previous_volume is not None
-            and self.volume_state is not None
-            and previous_volume != self.volume_state
-        )
-
-        if selection_changed or volume_changed:
+        if (previous != self.selected or
+                (previous_volume is not None and self.volume_state is not None
+                 and previous_volume != self.volume_state)):
             self.sounds.play("navigate")
-    
+
     def activate(self):
-
-        if self.closing:
+        if self.closing or self.busy:
             return
-
         _, action = self.buttons[self.selected]
-
-        if action not in ("close", "keyboard"):
+        if action == "windows":
+            try:
+                self.actions["refresh_windows"]()
+            except Exception as error:
+                print(f"Unable to refresh windows: {error}", flush=True)
+                return
             self.sounds.play("select")
-
-        self.actions[action]()
+            self.set_page("windows")
+        elif action == "confirm":
+            if self.desktop_visible:
+                return
+            self.sounds.play("select")
+            self.set_page("confirm", 0)
+        elif action == "back":
+            self.back()
+        elif action in ("previous_window", "next_window", "toggle_fullscreen",
+                        "toggle_desktop", "close_window"):
+            self.busy = True
+            try:
+                accepted = self.actions["window_action"](action)
+                if not accepted:
+                    self.busy = False
+            except Exception:
+                self.busy = False
+                raise
+        else:
+            if action not in ("close", "keyboard"):
+                self.sounds.play("select")
+            self.actions[action]()
 
     def refresh(self):
 
@@ -339,7 +396,7 @@ class QuickControls:
             "Unmute audio" if muted else "Mute audio"
         )
 
-    def show(self):
+    def show(self, target_title="No active window"):
 
         if not self.window.get_visible() or self.closing:
             self.sounds.play("open")
@@ -347,10 +404,9 @@ class QuickControls:
         self.cancel_animation()
         self.closing = False
 
-        self.selected = 0
-        self.column = 0
-
-        self.update_selection()
+        self.busy = False
+        self.target_title = target_title
+        self.set_page("main", 0)
         self.refresh()
 
         if not self.window.get_visible():
@@ -360,7 +416,15 @@ class QuickControls:
             )
 
         self.window.show_all()
-        self.window.present()
+        self.stack.set_visible_child_name("main")
+        # Popup windows are not placed by the window manager.
+        screen = self.window.get_screen()
+        monitor = screen.get_primary_monitor()
+        geometry = screen.get_monitor_geometry(max(0, monitor))
+        width, height = self.window.get_size()
+        self.window.move(geometry.x + (geometry.width - width) // 2,
+                         geometry.y + (geometry.height - height) // 2)
+        self.raise_overlay()
 
         self.fade_to(1.0, 200)
 
