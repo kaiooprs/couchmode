@@ -135,8 +135,10 @@ class QuickControls:
         self.mute_button = self.create_button("Mute audio", "toggle_mute")
         grid.attach(self.mute_button, 0, 2, 1, 1)
         grid.attach(self.create_button("Window management", "windows"), 1, 2, 1, 1)
-        grid.attach(self.create_button("Close menu", "close"), 0, 3, 2, 1)
-        self.pages["main"]["rows"] = ((0,), (1, 2), (3, 4), (5,))
+        self.desktop_mode_button = self.create_button("Desktop Mode", "desktop_mode")
+        grid.attach(self.desktop_mode_button, 0, 3, 1, 1)
+        grid.attach(self.create_button("Close menu", "close"), 1, 3, 1, 1)
+        self.pages["main"]["rows"] = ((0,), (1, 2), (3, 4), (5, 6))
 
         windows = self.new_page("windows")
         self.target_label = Gtk.Label(xalign=0)
@@ -203,6 +205,9 @@ class QuickControls:
         self.stack.set_visible_child_name(name)
         self.update_selection()
 
+    def update_desktop_mode(self, active):
+        self.desktop_mode_button.set_label("Exit Desktop Mode" if active else "Desktop Mode")
+
     def update_target(self, title, desktop=False):
         self.target_title = title
         self.desktop_visible = desktop
@@ -246,6 +251,7 @@ class QuickControls:
             "Toggle touchpad": "input-touchpad-symbolic",
             "Mute audio": "audio-volume-muted-symbolic",
             "Close menu": "window-close-symbolic",
+            "Desktop Mode": "input-mouse-symbolic",
             "Window management": "preferences-system-windows-symbolic",
             "Previous window": "go-previous-symbolic",
             "Next window": "go-next-symbolic",

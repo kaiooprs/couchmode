@@ -10,6 +10,7 @@ from ui.quick_controls import QuickControls
 from ui.virtual_keyboard import VirtualKeyboard
 from ui.sounds import SoundManager
 from gtk_runner import GtkRunner
+from desktop_mode import DesktopMode
 
 import gi
 gi.require_version("GdkX11", "3.0")
@@ -32,9 +33,26 @@ def main():
             keyboard_target = None
             pending_window_action = None
             window_session = window_manager.PersistentWindowSession()
+            def desktop_feedback(event, percent):
+                try:
+                    cinnamon_x11.show_desktop_feedback(event, percent)
+                finally:
+                    sounds.play({"enabled": "open", "disabled": "close",
+                                 "sensitivity": "navigate"}[event])
+
+            desktop = DesktopMode(on_feedback=desktop_feedback)
 
             def close_menu():
-                input_manager.set_mode(InputMode.NORMAL)
+                input_manager.set_mode(input_manager.return_mode())
+
+            def toggle_touchpad():
+                if desktop.active:
+                    cinnamon_x11.notify("Touchpad remains disabled in Desktop Mode.")
+                    return
+                cinnamon_x11.toggle_touchpad()
+
+            def toggle_desktop_mode():
+                input_manager.toggle_desktop()
 
             def menu_window_id():
                 window = ui.window.get_window()
@@ -185,7 +203,8 @@ def main():
                 window_manager.switch_window(direction)            
 
             actions = {
-                "toggle_touchpad": cinnamon_x11.toggle_touchpad,
+                "toggle_touchpad": toggle_touchpad,
+                "toggle_desktop_mode": toggle_desktop_mode,
                 # Preserve the existing JSON action name and user bindings.
                 "toggle_keyboard": open_keyboard,
                 "volume_up": audio_action(pipewire.volume_up),
@@ -198,6 +217,9 @@ def main():
                 "previous_window": lambda: switch_window(-1)
             }
             modifier, bindings = load_config(actions)
+            # Add the new default to older configs without overwriting a custom binding.
+            if modifier == e.BTN_MODE:
+                bindings.setdefault(e.BTN_SOUTH, toggle_desktop_mode)
             shortcuts = ShortcutManager(modifier, bindings)
 
             def menu_audio_action(action):
@@ -222,6 +244,7 @@ def main():
                 nonlocal quick_target, keyboard_target
                 cancel_window_action()
                 if mode == InputMode.QUICK_CONTROLS:
+                    ui.update_desktop_mode(desktop.active)
                     keyboard.hide(immediate=True, sound=False)
                     try:
                         refresh_window_menu()
@@ -262,6 +285,15 @@ def main():
                         show_keyboard(target)
                     return
 
+                if mode == InputMode.DESKTOP:
+                    # Do not allow mouse clicks to land on a fading overlay.
+                    keyboard_target = None
+                    if ui.window.get_visible():
+                        ui.hide(immediate=True, sound=False)
+                    if keyboard.window.get_visible():
+                        keyboard.hide(immediate=True, sound=False)
+                    return
+
                 # NORMAL: both overlays are disabled, with a fade if visible.
                 keyboard_target = None
                 if ui.window.get_visible():
@@ -282,7 +314,8 @@ def main():
                 "volume_up": lambda: menu_audio_action(pipewire.volume_up),
                 "volume_down": lambda: menu_audio_action(pipewire.volume_down),
                 "toggle_mute": lambda: menu_audio_action(pipewire.toggle_mute),
-                "toggle_touchpad": lambda: execute_action(cinnamon_x11.toggle_touchpad),
+                "toggle_touchpad": lambda: execute_action(toggle_touchpad),
+                "desktop_mode": toggle_desktop_mode,
                 "keyboard": open_keyboard,
                 "window_action": queue_window_action,
                 "refresh_windows": refresh_window_menu,
@@ -302,7 +335,8 @@ def main():
             input_manager = InputModeManager(shortcuts=shortcuts,
                                              quick_bindings=quick_bindings,
                                              on_mode_change=mode_changed,
-                                             keyboard=keyboard)
+                                             keyboard=keyboard, desktop=desktop,
+                                             open_keyboard=open_keyboard)
             runner = GtkRunner(input_manager=input_manager,
                                on_disconnect=disconnected)
             print("CouchMode started.", flush=True)

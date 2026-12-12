@@ -26,6 +26,8 @@ class VirtualKeyboard:
         self.on_close = on_close
         self.stopping = True
         self.fade_id = None
+        self.position_id = None
+        self.position_top = False
         self.rows = []
         self.selected_row = 0
         self.selected_column = 0
@@ -106,9 +108,9 @@ class VirtualKeyboard:
         self.status.get_style_context().add_class("keyboard-status")
         root.pack_start(self.status, False, False, 0)
 
-        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         for label in ("D-pad / Stick · Navigate", "✕ Type", "□ Delete", "△ Space",
-                      "L2 Shift", "R2 Enter", "○ Close"):
+                      "L2 Shift", "R2 Enter", "Options Move", "○ Close"):
             hint = Gtk.Label(label=label)
             hint.get_style_context().add_class("keyboard-hint")
             footer.pack_start(hint, True, True, 0)
@@ -142,7 +144,7 @@ class VirtualKeyboard:
         self.rows.append(row)
         root.pack_start(container, True, True, 0)
 
-    def place_window(self):
+    def place_window(self, *, animate=False):
         # Use the monitor of the active application, falling back to primary.
         screen = self.window.get_screen()
         active = screen.get_active_window()
@@ -155,9 +157,50 @@ class VirtualKeyboard:
         default_width, default_height = self.window.get_default_size()
         width = max(minimum.width, min(default_width, area.width))
         height = max(minimum.height, min(default_height, area.height))
-        self.window.resize(width, height)
-        self.window.move(area.x + max(0, (area.width - width) // 2),
-                         area.y + max(0, area.height - height - 8))
+        if animate and self.window.get_visible():
+            # Use the actual allocated size when moving an open keyboard.
+            width, height = self.window.get_size()
+        else:
+            self.window.resize(width, height)
+        x = area.x + max(0, (area.width - width) // 2)
+        available = max(0, area.height - height)
+        y = area.y + (min(8, available) if self.position_top else max(0, available - 8))
+        self.cancel_position_animation()
+        if not animate or not self.animations_enabled():
+            self.window.move(x, y)
+            return
+
+        initial_x, initial_y = self.window.get_position()
+        if (initial_x, initial_y) == (x, y):
+            return
+        start = GLib.get_monotonic_time()
+
+        def tick():
+            if self.stopping or not self.window.get_visible():
+                self.position_id = None
+                return False
+            progress = min(1.0, (GLib.get_monotonic_time() - start) / 200_000)
+            eased = progress * progress * (3 - 2 * progress)
+            self.window.move(round(initial_x + (x - initial_x) * eased),
+                             round(initial_y + (y - initial_y) * eased))
+            if progress >= 1:
+                self.position_id = None
+                return False
+            return True
+
+        self.position_id = GLib.timeout_add(16, tick)
+
+    def cancel_position_animation(self):
+        if self.position_id is not None:
+            GLib.source_remove(self.position_id)
+            self.position_id = None
+
+    def toggle_position(self):
+        if self.stopping:
+            return
+        self.position_top = not self.position_top
+        self.place_window(animate=True)
+        self.sounds.play("select")
 
     def animations_enabled(self):
         settings = Gtk.Settings.get_default()
@@ -209,6 +252,7 @@ class VirtualKeyboard:
 
     def block_input(self):
         self.stopping = True
+        self.cancel_position_animation()
         self.suspend_input()
         self.window.set_sensitive(False)
 
@@ -336,6 +380,8 @@ class VirtualKeyboard:
             self.toggle_shift()
         elif code == e.BTN_TR2:
             self.execute(self.target.press_key, "Return")
+        elif code == e.BTN_START:
+            self.toggle_position()
         elif code == e.BTN_EAST:
             self.request_close()
 
@@ -394,6 +440,7 @@ class VirtualKeyboard:
             self.navigation.reset()
         self.navigation = None
         self.target.clear()
+        self.cancel_position_animation()
         self.cancel_fade()
         self.window.set_sensitive(False)
         visible = self.window.get_visible()

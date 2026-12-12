@@ -26,8 +26,10 @@ class GtkRunner:
             finally:
                 self.device = None
 
-                self.input_manager.on_disconnect()
-                self.on_disconnect()
+                try:
+                    self.input_manager.on_disconnect()
+                finally:
+                    self.on_disconnect()
 
             print("DualSense disconnected.", flush=True)
 
@@ -52,6 +54,9 @@ class GtkRunner:
     def process_events(self):
 
         if self.device is None:
+
+            # X11 may expose the touchpad before evdev rediscovers the gamepad.
+            self.input_manager.tick()
 
             if time.monotonic() < self.next_scan:
                 return True
@@ -97,7 +102,7 @@ class GtkRunner:
 
     def run(self):
 
-        timer = GLib.timeout_add(25, self.poll)
+        timer = GLib.timeout_add(8, self.poll)
 
         sigint = GLib.unix_signal_add(
             GLib.PRIORITY_DEFAULT,
